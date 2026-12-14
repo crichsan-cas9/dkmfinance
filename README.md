@@ -87,3 +87,19 @@ Jalankan `setupDatabase()` sekali dari editor Apps Script untuk membuat struktur
 - JSONP menggunakan permintaan GET. Hindari payload sangat besar karena panjang URL dapat terbatas.
 - Sinkronisasi 10 detik adalah near-real-time polling, bukan WebSocket.
 - Backup spreadsheet sebelum mengganti backend atau menjalankan setup pada database yang sudah berisi data.
+
+
+## Mode koneksi API (Auto / Manual)
+- **Auto** membaca endpoint dari `config.js` yang dipublikasikan melalui Vercel.
+- **Manual** memungkinkan pengguna memasukkan URL Web App Apps Script berakhiran `/exec`.
+- Pilihan mode dan URL manual disimpan di localStorage perangkat/browser tersebut; pengaturan manual tidak otomatis berpindah ke perangkat lain.
+- Gunakan tombol **Simpan Mode & Tes Koneksi** untuk menerapkan pilihan dan menjalankan bootstrap.
+- Auto-sync berjalan setiap 10 detik saat aplikasi terlihat. Waktu sinkronisasi terakhir hanya berubah setelah bootstrap sukses.
+- Jika browser menghapus data situs/localStorage, pilihan Manual perlu dimasukkan kembali.
+
+
+## Perbaikan pemilihan mode Manual
+- Dropdown Mode koneksi sekarang langsung merender ulang panel ketika pilihan berubah.
+- Saat memilih Manual, kolom URL langsung menjadi bisa diedit tanpa harus menekan tombol simpan terlebih dahulu.
+- URL yang sedang diketik dipertahankan ketika berpindah mode.
+- Setelah URL diisi, tekan Simpan Mode & Tes Koneksi untuk menyimpan pada browser perangkat dan menguji koneksi.

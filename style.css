@@ -45,3 +45,6 @@ button.danger:hover{background:#feecec}
 .tableScroll td small{display:block;color:#8190a8;font-size:11px;margin-top:4px}
 
 .apiSettingsActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.apiSettingsActions button{min-height:38px}.settingLabel input[readonly]{background:#f7f9fc;color:#42516b;overflow:hidden;text-overflow:ellipsis}
+
+/* Dual API mode settings */
+.settingLabel select{height:42px;border:1px solid #dfe6f0;border-radius:8px;padding:0 12px;outline:0;color:#34425c;width:100%;font-size:12px;background:#fff}.settingLabel select:focus{border-color:#3159bd;box-shadow:0 0 0 3px #3159bd18}
