@@ -36,16 +36,30 @@ function jsonp(params){
   document.body.appendChild(script);
  });
 }
-async function api(action,payload={}){
+// Fungsi dasar untuk seluruh request ke Google Apps Script.
+// Gunakan apiCall untuk aksi umum (bootstrap/dashboard), dan objek api
+// untuk method khusus agar kompatibel dengan pemanggilan api.createTransaction().
+async function apiCall(action,payload={}){
  if(!state.endpoint) throw new Error('URL Google Apps Script belum diatur. Buka Pengaturan.');
  return jsonp({action,payload:JSON.stringify(payload)});
 }
+
+const api = {
+ createTransaction: payload => apiCall("createTransaction",payload),
+ updateTransaction: payload => apiCall("updateTransaction",payload),
+ voidTransaction: payload => apiCall("voidTransaction",payload),
+ createCashbox: payload => apiCall("createCashboxReceipt",payload),
+ createRequest: payload => apiCall("createFundRequest",payload),
+ createReceipt: payload => apiCall("createReceipt",payload),
+ updateReceipt: payload => apiCall("updateReceipt",payload),
+ voidReceipt: payload => apiCall("voidReceipt",payload)
+};
 
 async function load(){
  if(!apiUrl()){state.status="error";state.error="URL Web App belum diatur. Periksa config.js.";render();return}
  state.loading=true;state.error="";render();
  try{
-  const response=await api("bootstrap",{month:state.month,year:state.year});
+  const response=await apiCall("bootstrap",{month:state.month,year:state.year});
   const data=response.data||{};
   state.data=data.dashboard||{};state.tx=data.transactions||[];state.cash=data.cashbox||[];
   state.cats=data.categories||[];state.requests=data.requests||[];state.receipts=data.receipts||[];
@@ -54,7 +68,7 @@ async function load(){
 }
 async function refreshDashboardOnly(){
  try{
-  const response=await api("dashboard",{month:state.month,year:state.year});
+  const response=await apiCall("dashboard",{month:state.month,year:state.year});
   state.data=response.data||{};
  }catch(err){state.error="Data transaksi tersimpan, tetapi ringkasan dashboard gagal diperbarui: "+err.message}
 }
@@ -62,7 +76,7 @@ async function syncInBackground(){
  if(state.syncing||state.loading||state.busy||state.modal||!apiUrl()||document.visibilityState!=="visible")return;
  state.syncing=true;
  try{
-  const response=await api("bootstrap",{month:state.month,year:state.year});
+  const response=await apiCall("bootstrap",{month:state.month,year:state.year});
   const data=response.data||{};
   state.data=data.dashboard||{};
   state.tx=data.transactions||[];
