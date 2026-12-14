@@ -9,6 +9,8 @@ Paket ini mempertahankan fitur aplikasi Adh-Dhiyaa' Finance dan mengubah koneksi
 - Semua perangkat memakai endpoint yang sama setelah frontend di-deploy.
 - Komunikasi browser menggunakan JSONP (`action`, `payload`, `callback`).
 - Sinkronisasi latar belakang setiap 10 detik ketika tab aktif, dan dilewati saat modal/form sedang terbuka.
+- Pengaturan menampilkan URL API dari `config.js`, status koneksi, tombol sinkronisasi manual, dan waktu sinkronisasi terakhir yang berhasil.
+- Aturan transaksi: Debit = uang masuk (IN), Kredit = uang keluar (OUT). Saldo bertambah pada Debit dan berkurang pada Kredit.
 
 ## File paket
 
@@ -65,7 +67,14 @@ Jangan masukkan URL Spreadsheet. Yang dimasukkan ke `config.js` hanya URL Web Ap
 
 Semua laptop/HP cukup membuka URL Vercel yang sama. Tidak perlu memasukkan URL database pada perangkat baru, karena endpoint dibaca dari `config.js`.
 
-## E. Uji koneksi
+## E. Aturan Debit dan Kredit
+
+- **Debit (IN):** uang masuk; menambah saldo akun kas.
+- **Kredit (OUT):** uang keluar; mengurangi saldo akun kas.
+- Dashboard menghitung pemasukan dari transaksi Debit dan pengeluaran dari transaksi Kredit.
+- Nilai internal `IN`/`OUT` dipertahankan agar kompatibel dengan data lama; label pengguna ditampilkan sebagai Debit/Kredit.
+
+## F. Uji koneksi
 
 Buka URL `/exec` di browser untuk health check, atau gunakan aplikasi dan pilih `Pengaturan > Tes & Sinkronkan Koneksi`.
 

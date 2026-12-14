@@ -196,16 +196,28 @@ function dateKey_(value) {
   return "";
 }
 
+
+/**
+ * Aturan kas aplikasi: DEBIT = uang masuk (IN), KREDIT = uang keluar (OUT).
+ * Nilai internal IN/OUT dipertahankan agar kompatibel dengan data yang sudah ada.
+ */
+function normalizeDirection_(value) {
+  const v = String(value || "").trim().toUpperCase();
+  if (["IN", "DEBIT", "MASUK", "UANG MASUK"].includes(v)) return "IN";
+  if (["OUT", "CREDIT", "KREDIT", "KELUAR", "UANG KELUAR"].includes(v)) return "OUT";
+  throw new Error("Posisi transaksi harus Debit (uang masuk) atau Kredit (uang keluar).");
+}
+
 function createTransaction_(p) {
   requireFields_(p, ["date","account_id","direction","description","amount"]);
   const amount = Number(p.amount);
   if (!(amount > 0)) throw new Error("Nominal harus lebih dari 0.");
   if (!["DKM","KOTAK_AMAL"].includes(p.account_id)) throw new Error("account_id harus DKM atau KOTAK_AMAL.");
-  if (!["IN","OUT"].includes(p.direction)) throw new Error("direction harus IN atau OUT.");
+  const direction = normalizeDirection_(p.direction);
   const id = uid_("TRX");
   const now = new Date().toISOString();
   append_("Transactions", [
-    id,p.date,p.account_id,p.direction,p.transaction_type || "NORMAL",
+    id,p.date,p.account_id,direction,p.transaction_type || "NORMAL",
     p.category_id || "",p.description,amount,p.counterparty || "",
     p.payment_method || "Tunai",p.receipt_id || "",p.request_id || "",
     p.reference_no || "",p.notes || "",now,now,0
@@ -362,15 +374,17 @@ function getDashboard_(month, year) {
   // Saldo akumulatif menghitung seluruh transaksi aktif, bukan hanya bulan terpilih.
   allTx.forEach(r => {
     const a = r.account_id, amt = Number(r.amount || 0);
-    if (r.direction === "IN" && balances[a] !== undefined) balances[a] += amt;
-    if (r.direction === "OUT" && balances[a] !== undefined) balances[a] -= amt;
+    const direction = normalizeDirection_(r.direction);
+    if (direction === "IN" && balances[a] !== undefined) balances[a] += amt;
+    if (direction === "OUT" && balances[a] !== undefined) balances[a] -= amt;
   });
 
   const totals = {income:0,expense:0,accounts:balances};
   monthlyTx.forEach(r => {
     const amt = Number(r.amount || 0);
-    if (r.direction === "IN") totals.income += amt;
-    if (r.direction === "OUT") totals.expense += amt;
+    const direction = normalizeDirection_(r.direction);
+    if (direction === "IN") totals.income += amt;
+    if (direction === "OUT") totals.expense += amt;
   });
   totals.total_balance = balances.DKM + balances.KOTAK_AMAL;
   totals.month = m;
@@ -396,7 +410,7 @@ function updateRow_(sheet,key,p) {
   const keyCol = headers.indexOf(key);
   for (let i=1;i<values.length;i++) {
     if (String(values[i][keyCol]) === String(p[key])) {
-      headers.forEach((h,j)=>{ if (Object.prototype.hasOwnProperty.call(p,h) && h !== key) sh.getRange(i+1,j+1).setValue(p[h]); });
+      headers.forEach((h,j)=>{ if (Object.prototype.hasOwnProperty.call(p,h) && h !== key) { const value = (sheet === "Transactions" && h === "direction") ? normalizeDirection_(p[h]) : p[h]; sh.getRange(i+1,j+1).setValue(value); } });
       const updatedCol = headers.indexOf("updated_at");
       if (updatedCol >= 0) sh.getRange(i+1,updatedCol+1).setValue(new Date().toISOString());
       audit_("UPDATE",sheet,p[key],"Updated fields");
