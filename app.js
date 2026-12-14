@@ -1,11 +1,18 @@
 (() => {
 "use strict";
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const CENTRAL_ENDPOINT=String(window.ADH_DHIYAA_CONFIG?.endpoint||"").trim();
-const DEFAULT_API=CENTRAL_ENDPOINT;
-const readSaved=(key,fallback="")=>{try{return localStorage.getItem(key)??fallback}catch(_){return fallback}};
-const state={page:"Dashboard",month:new Date().getMonth()+1,year:new Date().getFullYear(),data:null,tx:[],cash:[],cats:[],requests:[],receipts:[],selectedReceipt:null,loading:false,status:"checking",error:"",search:"",modal:"",busy:false,toast:"",refreshTimer:null,syncing:false,lastSyncAt:null,lastSyncServerTime:null,apiMode:readSaved("adhdhiyaa_api_mode","auto"),manualApi:readSaved("adhdhiyaa_manual_api","")};
-const apiUrl=()=>String(state.apiMode==="manual"?state.manualApi:(window.ADH_DHIYAA_CONFIG?.endpoint||DEFAULT_API||"")).trim();
+const CENTRAL_ENDPOINT = String(window.ADH_DHIYAA_CONFIG?.endpoint || '').trim();
+const readSaved = (key, fallback = '') => { try { return localStorage.getItem(key) ?? fallback; } catch (_) { return fallback; } };
+const state = {
+ page:"Dashboard", month:new Date().getMonth()+1, year:new Date().getFullYear(),
+ data:null, tx:[], cash:[], cats:[], requests:[], receipts:[], selectedReceipt:null,
+ loading:false, status:"checking", error:"", search:"", modal:"", busy:false, toast:"",
+ endpoint: readSaved('adhdhiyaa_api_mode','auto') === 'manual' ? readSaved('adhdhiyaa_manual_api','') : CENTRAL_ENDPOINT,
+ apiMode: readSaved('adhdhiyaa_api_mode','auto') === 'manual' ? 'manual' : 'auto',
+ manualApi: readSaved('adhdhiyaa_manual_api',''), refreshTimer:null, syncing:false,
+ lastSyncAt:null, lastSyncServerTime:null
+};
+const apiUrl = () => String(state.endpoint || '').trim();
 const isDebit=d=>["IN","DEBIT"].includes(String(d||"").toUpperCase());
 const directionLabel=d=>isDebit(d)?"Debit · Uang Masuk":"Kredit · Uang Keluar";
 const lastSyncLabel=()=>state.lastSyncAt?new Date(state.lastSyncAt).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Belum pernah berhasil sinkronisasi";
@@ -21,27 +28,24 @@ function jsonp(params){
   const timer=setTimeout(()=>{cleanup();reject(new Error("Waktu koneksi habis. Periksa URL Apps Script dan akses deployment."))},25000);
   function cleanup(){clearTimeout(timer);delete window[cb];script.remove()}
   window[cb]=data=>{cleanup();if(data&&data.ok===false)reject(new Error(data.error||"Permintaan gagal"));else resolve(data)};
-  const url=apiUrl();
-  if(!url){cleanup();reject(new Error("URL Web App belum diatur pada config.js."));return}
+  const url=state.endpoint;
+  if(!url){cleanup();reject(new Error("URL Google Apps Script belum diatur. Buka Pengaturan."));return}
   const query={...params,callback:cb};
   script.src=url+(url.includes("?")?"&":"?")+new URLSearchParams(query).toString();
   script.onerror=()=>{cleanup();reject(new Error("Tidak dapat menghubungi Apps Script. Pastikan URL deployment benar dan akses disetel Anyone."))};
   document.body.appendChild(script);
  });
 }
-function gasCall(action,payload={}){return jsonp({action,payload:JSON.stringify(payload)});}
-const api={
- dashboard:(m,y)=>gasCall("dashboard",{month:m,year:y}),transactions:(m,y)=>gasCall("listTransactions",{month:m,year:y}),
- cashbox:(m,y)=>gasCall("listCashbox",{month:m,year:y}),categories:()=>gasCall("listCategories"),
- requests:()=>gasCall("listFundRequests"),receipts:()=>gasCall("listReceipts"),
- createTransaction:d=>gasCall("createTransaction",d),updateTransaction:d=>gasCall("updateTransaction",d),voidTransaction:d=>gasCall("voidTransaction",d),createCashbox:d=>gasCall("createCashboxReceipt",d),
- createRequest:d=>gasCall("createFundRequest",d),createReceipt:d=>gasCall("createReceipt",d),updateReceipt:d=>gasCall("updateReceipt",d),voidReceipt:d=>gasCall("voidReceipt",d)
-};
+async function api(action,payload={}){
+ if(!state.endpoint) throw new Error('URL Google Apps Script belum diatur. Buka Pengaturan.');
+ return jsonp({action,payload:JSON.stringify(payload)});
+}
+
 async function load(){
  if(!apiUrl()){state.status="error";state.error="URL Web App belum diatur. Periksa config.js.";render();return}
  state.loading=true;state.error="";render();
  try{
-  const response=await gasCall("bootstrap",{month:state.month,year:state.year});
+  const response=await api("bootstrap",{month:state.month,year:state.year});
   const data=response.data||{};
   state.data=data.dashboard||{};state.tx=data.transactions||[];state.cash=data.cashbox||[];
   state.cats=data.categories||[];state.requests=data.requests||[];state.receipts=data.receipts||[];
@@ -50,7 +54,7 @@ async function load(){
 }
 async function refreshDashboardOnly(){
  try{
-  const response=await gasCall("dashboard",{month:state.month,year:state.year});
+  const response=await api("dashboard",{month:state.month,year:state.year});
   state.data=response.data||{};
  }catch(err){state.error="Data transaksi tersimpan, tetapi ringkasan dashboard gagal diperbarui: "+err.message}
 }
@@ -58,7 +62,7 @@ async function syncInBackground(){
  if(state.syncing||state.loading||state.busy||state.modal||!apiUrl()||document.visibilityState!=="visible")return;
  state.syncing=true;
  try{
-  const response=await gasCall("bootstrap",{month:state.month,year:state.year});
+  const response=await api("bootstrap",{month:state.month,year:state.year});
   const data=response.data||{};
   state.data=data.dashboard||{};
   state.tx=data.transactions||[];
@@ -74,10 +78,14 @@ async function syncInBackground(){
 function startRealtimeSync(){
  if(state.refreshTimer)clearInterval(state.refreshTimer);
  state.refreshTimer=setInterval(syncInBackground,10000);
- document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible")syncInBackground();
- });
+ if(!state.visibilitySyncBound){
+  document.addEventListener("visibilitychange",()=>{
+   if(document.visibilityState==="visible")syncInBackground();
+  });
+  state.visibilitySyncBound=true;
+ }
 }
+
 function categoryName(id){
  const c=state.cats.find(x=>String(x.category_id)===String(id));
  return c?.name||id||"Tanpa kategori";
@@ -148,6 +156,7 @@ document.addEventListener("change",e=>{
   const currentManual=String($("#manualApi")?.value||state.manualApi||"").trim();
   state.manualApi=currentManual;
   state.apiMode=e.target.value==="manual"?"manual":"auto";
+  state.endpoint=state.apiMode==="manual"?state.manualApi:CENTRAL_ENDPOINT;
   render();
  }
 });
@@ -163,8 +172,9 @@ document.addEventListener("click",async e=>{const page=e.target.closest("[data-p
   const manual=String($("#manualApi")?.value||"").trim();
   if(mode==="manual"&&(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec(?:\?.*)?$/.test(manual))){state.error="URL Manual tidak valid. Gunakan URL Web App Apps Script yang berakhiran /exec.";render();return}
   state.apiMode=mode;state.manualApi=manual;
+  state.endpoint=mode==="manual"?manual:CENTRAL_ENDPOINT;
   try{localStorage.setItem("adhdhiyaa_api_mode",mode);localStorage.setItem("adhdhiyaa_manual_api",manual)}catch(_){state.error="Browser tidak mengizinkan penyimpanan pengaturan koneksi.";render();return}
-  state.status="checking";state.error="";render();await load();return;
+  state.status="checking";state.error="";state.lastSyncAt=null;render();await load();startRealtimeSync();return;
  }
  if(a==="copyApi"){try{await navigator.clipboard.writeText(apiUrl());state.toast="URL API berhasil disalin.";render()}catch(err){state.error="Browser tidak mengizinkan penyalinan otomatis. Salin URL dari kolom konfigurasi.";render()}}
  if(a==="dismissError"){state.error="";render()}
